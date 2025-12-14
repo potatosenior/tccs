@@ -1,0 +1,368 @@
+%% main_tcc_unitri.tex v1.0, Milton Miranda Neto
+% adaptado de modeloABNT2.tex, v1.0 
+% ------------------------------------------------------------------------
+% ------------------------------------------------------------------------
+% eesc: Modelo de Trabalho Acadêmico (tese de doutorado, dissertação de
+% mestrado e trabalhos monográficos em geral) em conformidade com 
+% ABNT NBR 14724:2011. 
+% ------------------------------------------------------------------------
+% ------------------------------------------------------------------------
+% Atualizações.
+% 11/11/2019 - Adaptação para a UNITRI.
+
+% ------------------------------------------------------------------------
+% Opções:
+% 	tesedr:     Formata documento para tese de doutorado
+%	qualidr:    Formata documento para qualificação de doutorado
+% 	dissertmst: Formata documento para dissertação de mestrado
+% 	qualimst:   Formata documento para qualificação de mestrado
+%   tccgrad:    Formata documento para tcc de graduação
+% ------------------------------------------------------------------------
+\documentclass[tccgrad]{tccUNITRI}
+%Não altere o comando seguinte. O título de seu trabalho será especificado mais adiante.
+\title{Template TCC UNITRI}
+
+% ---
+% PACOTES
+% ---
+
+% ---
+% Pacotes fundamentais 
+% ---
+\usepackage{cmap}				% Mapear caracteres especiais no PDF
+\usepackage{lmodern}				% Usa a fonte Latin Modern			
+\usepackage{makeidx}            	% Cria o indice
+\usepackage{hyperref}  			% Controla a formação do índice
+\usepackage{lastpage}			% Usado pela Ficha catalográfica
+\usepackage{indentfirst}			% Indenta o primeiro parágrafo de cada seção.
+\usepackage{nomencl} 			% Lista de simbolos
+\usepackage{graphicx}			% Inclusão de gráficos
+\usepackage{longtable,booktabs} % colocar no preâmbulo
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{xcolor}
+% ---
+
+% ---
+% Pacotes adicionais, usados apenas no âmbito do Modelo eesc
+% ---
+\usepackage{lipsum}				       % para geração de dummy text
+\usepackage[printonlyused]{acronym}
+\usepackage[table]{xcolor}
+\usepackage[alf]{abntex2cite}
+\usepackage{graphicx}
+\usepackage{float}
+\graphicspath{{fig/}}
+
+
+% ---
+
+
+% ---
+% Informações de dados para CAPA e FOLHA DE ROSTO
+% ---
+%
+% Título:
+%	1. Título em português
+%	2. Título em inglês
+\titulo{Plataforma Gamificada de Desenvolvimento Corporativo}{Gamified Platform for Corporate Development}
+
+%
+% Autor:
+%	1. Nome completo do autor
+%	2. Formato de nome para bibliografia
+%\autor{Nome completo do autor}{Sobrenome, Nome}
+\autor{Rafael Prado Profeta \\ Guilherme Carvalho Villete \\ Pedro Henrique Silva Ferreira}{Profeta, Rafael Prado and Villete, Guilherme Carvalho and Ferreira, Pedro Henrique Silva}
+%
+% Cidade
+\local{Uberlândia}
+% Ano de defesa
+\data{2025}
+% Área de concentração da pesquisa
+\areaconcentracao{Ciência da Computação}
+% Nome do orientador
+\orientador{Igor Andrade Moraes}
+% Nome do coorientador
+%\coorientador{Nome completo do coorientador}
+% ---
+
+% ---
+% compila o indice
+% ---
+\makeindex
+% ---
+
+% ---
+% Compila a lista de abreviaturas e siglas
+% ---
+\makenomenclature
+% ---
+
+% ---
+% Inserir ficha catalográfica
+%
+% Caso o comando \inserirfichacatalografica seja definido, a %ficha catalográfica
+% será inserida atrás da folha de rosto. Caso contrário a página será deixada em
+% branco.
+%
+% CUIDADO: Esta opção deve ser preenchida antes do comando \maketitle
+% ---
+%entre em contato com a biblioteca para obter a sua ficha catalográfica em arquivo pdf. Essa %folha só será inserida no documento após a sua defesa.
+
+%\inserirfichacatalografica{fichaCatalografica.pdf}
+% ---
+
+% ---
+% Inserir folha de aprovação
+%
+% Caso o comando \inserirfolhaaprovacao seja definido, a a folha de aprovação
+% será inserida. Além disso, conforme Resolução CoPGr 5890, as informações 
+% de rodapé são inseridas apropriadamente na folha de rosto.
+%
+% CUIDADO: Esta opção deve ser preenchida antes do comando \maketitle
+% ---
+% baseie-se no modelo desse documento e gere a sua folha de %rosto em arquivo pdf.
+
+%\inserirfolhaaprovacao{folhaAprovacao.pdf}
+% ---
+
+% ----
+% Início do documento
+% ----
+
+\begin{document}
+
+% ----------------------------------------------------------
+% ELEMENTOS PRÉ-TEXTUAIS
+% ----------------------------------------------------------
+\pretextual
+
+% ---
+% Insere Capa, Folha de rosto, Ficha catalográfica (se inserida)
+% e folha de aprovação (se inserida).
+% ---
+\maketitle
+
+
+% ---
+% Dedicatória
+% ---
+\imprimirdedicatoria{Este trabalho é dedicado a todos que seguem desbloqueando conquistas dentro e fora da tela.}
+% ---
+
+% ---
+% Agradecimentos
+% ---
+\imprimiragradecimentos{
+\section*{Rafael Prado Profeta}
+
+Gostaria de agradecer e dedicar este trabalho à minha namorada, Eloanne Assunção
+Oliveira, cuja presença amorosa, paciência e apoio constante foram essenciais em todos
+os momentos exaustivos desta jornada. Seu carinho transformou dificuldades em força,
+exaustão em motivação e cada etapa deste projeto em algo possível. Nada disso teria o
+mesmo significado sem você ao meu lado.
+
+Agradeço também a Fabianne Assunção Oliveira, por toda a orientação e auxílio
+nas decisões de \textit{design}, contribuindo diretamente para a qualidade visual e a
+identidade do projeto.
+
+Registro ainda minha gratidão ao coordenador do curso de Ciência da Computação da
+Unitri, Milton Miranda Neto, pela dedicação, orientação contínua e apoio durante toda
+a trajetória acadêmica.
+
+Por fim, agradeço profundamente à minha família, que sempre acreditou no meu
+potencial, oferecendo suporte, compreensão e incentivo em cada etapa desta caminhada.
+
+\section*{Pedro Henrique Silva Ferreira}
+
+Agradeço à coordenadora do EAD da Universo, polo Unitri--Uberlândia, Virginia
+Paula Costa, por sempre me incentivar, apoiar e acreditar no meu futuro; sem você, eu
+não estaria aqui.
+
+Agradeço também ao coordenador do curso de Ciência da Computação da Unitri,
+Milton Miranda Neto, por ter sido um excelente coordenador, professor e amigo ao
+longo dessa trajetória.
+
+Por fim, deixo minha profunda gratidão à minha mãe, Ireni Aparecida da Silva,
+que sempre esteve ao meu lado e me apoiou durante toda esta jornada.
+
+\section*{Guilherme Villete}
+
+Dedico este trabalho à pessoa que me concedeu a vida e que continuou a me apoiar
+ao longo dela, sempre presente e transformando dias difíceis em alegria. Minha eterna
+gratidão a Valéria Carvalho Villete.}
+% ---
+
+% ---
+% Epígrafe
+% ---
+\imprimirepigrafe{
+		``Sua vida pode ser dividida em dois períodos: antes de agora e a partir de agora.''\\
+		(Prof. Obvious Stating)
+}
+% ---
+
+% ---
+% RESUMO e ABSTRACT
+% ---
+
+% Resumo em português - as palavras entre chaves são as palavras-chave do trabalho
+\begin{resumo}{Gamificação. Desenvolvimento corporativo. Treinamento organizacional. Recursos humanos. Plataforma digital.}
+
+ 	 Segundo a \citeonline[3.1-3.2]{NBR6028:2003}, o resumo deve ressaltar o  objetivo, o método, os resultados e as conclusões do documento. A ordem e a extensão  destes itens dependem do tipo de resumo (informativo ou indicativo) e do  tratamento que cada item recebe no documento original. O resumo deve ser  precedido da referência do documento, com exceção do resumo inserido no  próprio documento. (\ldots) As palavras-chave devem figurar logo abaixo do  resumo, antecedidas da expressão Palavras-chave:, separadas entre si por  ponto e finalizadas também por ponto.
+     
+    Para auxiliá-lo com o latex, o Apêndice 
+  \ref{cap_exemplos} apresenta os resultados dos comandos incluídos no arquivo ape\_comandos/abntex2-modelo-include-comandos.tex 
+
+\end{resumo}
+
+% Resumo em inglês
+\begin{abstract}{Latex. Abntex.}
+This is the english abstract.
+	
+\end{abstract}
+% ---
+
+% ---
+% inserir lista de ilustrações
+% ---
+\listailustracoes
+% ---
+
+% ---
+% inserir lista de tabelas
+% ---
+\listatabelas
+% ---
+
+% ---
+% inserir lista de abreviaturas e siglas
+% ---
+\listasiglas{abrev/Abreviaturas}
+% ---
+
+% ---
+% inserir o sumario
+% ---
+\sumario
+% ---
+
+% ----------------------------------------------------------
+% ELEMENTOS TEXTUAIS
+% ----------------------------------------------------------
+\mainmatter
+
+% ----------------------------------------------------------
+% Introdução
+% ----------------------------------------------------------
+\include{cap_introducao/introducao}
+
+
+% ----------------------------------------------------------
+% Fundamentação
+% ----------------------------------------------------------
+\include{cap_fundamentacao/fundamentacao}
+
+% ----------------------------------------------------------
+% Estado da arte
+% ----------------------------------------------------------
+\include{cap_estado_da_arte/EstadoDaArte}
+
+% ----------------------------------------------------------
+% Metodologia
+% ----------------------------------------------------------
+
+\include{cap_metodologia/metodologia}
+
+% ----------------------------------------------------------
+% Desenvolvimento
+% ----------------------------------------------------------
+
+\include{cap_desenvolvimento/desenvolvimento}
+
+% ----------------------------------------------------------
+% Resultados
+% ----------------------------------------------------------
+
+\include{cap_resultados/resultados}
+
+
+
+
+% ---
+% Finaliza a parte no bookmark do PDF, para que se inicie o bookmark na raiz
+% ---
+\bookmarksetup{startatroot}% 
+% ---
+
+% ---
+% Conclusão
+% ---
+\include{cap_conclusao/conclusao}
+
+
+ 
+
+% ----------------------------------------------------------
+% ELEMENTOS PÓS-TEXTUAIS
+% ----------------------------------------------------------
+\postextual
+
+% ----------------------------------------------------------
+% Referências bibliográficas
+% ----------------------------------------------------------
+\bibliography{bib/abntex2-modelo-references}
+
+% ----------------------------------------------------------
+% Glossário
+% ----------------------------------------------------------
+%
+%\glossary
+
+% ----------------------------------------------------------
+% Apêndices
+% ----------------------------------------------------------
+% ---
+% Inicia os apêndices
+% ---
+%\begin{apendicesenv}
+% Imprime uma página indicando o início dos apêndices
+%\partapendices
+% ----------------------------------------------------------
+% Incluir Apêndice
+% ----------------------------------------------------------
+% ----------------------------------------------------------
+% Capitulo com exemplos de comandos inseridos de arquivo externo 
+% ----------------------------------------------------------
+%\include{ape_comandos/abntex2-modelo-include-comandos}
+
+%\end{apendicesenv}
+% ---
+
+% ----------------------------------------------------------
+% Anexos
+% ----------------------------------------------------------
+% ---
+% Inicia os anexos
+% ---
+%\begin{anexosenv}
+% Imprime uma página indicando o início dos anexos
+%\partanexos
+% ---
+% Incluir Anexo
+% ---
+%\chapter{Morbi ultrices rutrum lorem.}
+
+%o comando lipsum[] comando serve apenas para incluir texto no documento para efeito de visualização do formato.
+%\lipsum[1-25]
+%\section{Test}
+%\lipsum[1-20]
+
+
+%\end{anexosenv}
+
+
+\end{document}

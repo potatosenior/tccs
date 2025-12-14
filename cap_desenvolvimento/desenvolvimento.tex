@@ -1,0 +1,283 @@
+\chapter[Desenvolvimento]{Desenvolvimento}
+
+\section{Introdução}
+O capítulo de Desenvolvimento descreve, detalhadamente, o processo de implementação da \emph{Plataforma Gamificada de Desenvolvimento Corporativo} (título do projeto). Nesta seção são apresentadas as tecnologias utilizadas, a arquitetura do sistema, a modelagem dos dados, trechos de implementação essenciais, decisões de projeto, procedimentos de segurança, estratégias de teste e orientações para implantação. O objetivo é fornecer evidências suficientes sobre como o protótipo foi construído e justificar escolhas técnicas para fins de avaliação acadêmica.
+
+\section{Ambiente e Ferramentas}
+A pilha de desenvolvimento adotada foi escolhida com base em critérios de produtividade, escalabilidade e facilidade de integração.
+
+\begin{itemize}
+  \item \textbf{Linguagem:} TypeScript — tipagem estática e detecção precoce de erros.
+  \item \textbf{Framework Frontend:} Next.js (App Router) — suporte a rotas, layouts e renderização híbrida.
+  \item \textbf{Estilização:} Tailwind CSS — utilitários para construção rápida de UI.
+  \item \textbf{Animações:} Framer Motion — transições e animações interativas.
+  \item \textbf{Gerenciamento de estado:} Zustand — store leve, persistência opcional e fácil integração com React.
+  \item \textbf{Backend-as-a-Service:} Firebase — Auth (autenticação), Firestore (banco NoSQL), Storage (arquivos).  
+  \item \textbf{Controle de versão e repositório:} Git + GitHub.
+  \item \textbf{Outras ferramentas:} Node.js, Yarn, VS Code, Firebase CLI.
+\end{itemize}
+
+\section{Visão de Arquitetura}
+A arquitetura é \emph{frontend-centric}, baseada em Next.js consumindo serviços do Firebase. O diagrama a seguir (inserir figura gerada em \texttt{docs/diagrams/architecture.mmd} ou SVG exportado) representa os componentes principais:
+
+\begin{figure}[h!]
+  \centering
+  % \includegraphics[width=.9\textwidth]{docs/diagrams/architecture.svg}
+  \caption{Diagrama de arquitetura (Next.js + Firebase).}
+\end{figure}
+
+Principais pontos:
+\begin{itemize}
+  \item O frontend comunica-se diretamente com Firebase Auth e Firestore.
+  \item Estado de sessão e perfil é mantido no cliente via Zustand (cache) e sincronizado com Firestore.
+  \item Cloud Functions podem ser adicionadas para tarefas server-side (batch, geração de relatórios), porém não foram necessárias para o protótipo do TCC.
+\end{itemize}
+
+\section{Modelagem de Dados (Firestore)}
+O Firestore é um banco NoSQL orientado a documentos. O projeto foi pensado para suportar multi-tenant desde o início; a organização sugerida é:
+
+\begin{verbatim}
+companies/{companyId}/
+  users/{userId}
+  courses/{courseId}
+  missions/{missionId}
+  feedbacks/{feedbackId}
+  achievements/{achievementId}
+  progress/{progressId}
+\end{verbatim}
+
+Exemplo de documento \texttt{companies/default-company} (campos principais):
+\begin{verbatim}
+{
+  name: "Empresa Exemplo",
+  createdAt: Timestamp,
+  settings: {
+    primaryColor: "#7c3aed",
+    secondaryColor: "#9333ea",
+    logoUrl: ""
+  },
+  active: true
+}
+\end{verbatim}
+
+Exemplo de documento \texttt{users/{uid}}:
+\begin{verbatim}
+{
+  uid: "...",
+  name: "João Silva",
+  email: "joao@empresa.com",
+  role: "employee", // admin | rh | employee
+  createdAt: Timestamp,
+  level: 3,
+  xp: 1250,
+  streakDays: 7
+}
+\end{verbatim}
+
+\subsection{Considerações sobre o esquema}
+\begin{itemize}
+  \item Cada documento importante contém o campo \texttt{companyId} ou está em uma subcoleção de \texttt{companies/{companyId}} para facilitar filtro multi-empresa.
+  \item Relacionamentos (por exemplo, progresso de curso) são representados por documentos na coleção \texttt{progress} referenciando \texttt{userId} e \texttt{courseId}.
+  \item A modelagem favorece consultas por empresa e por usuário, o que é eficiente no Firestore ao projetar índices adequados.
+\end{itemize}
+
+\section{Implementação}
+A seguir apresentam-se as partes mais relevantes da implementação: configuração do Firebase, autenticação, store global (Zustand), proteção de rotas, e componentes-chave (login, dashboard, gamificação).
+
+\subsection{Configuração do Firebase}
+Arquivo responsável pela inicialização do SDK Firebase e persistência local da sessão:
+
+\begin{lstlisting}[language=TypeScript,caption={src/lib/firebase.ts}]
+import { initializeApp, getApps } from "firebase/app";
+import { getAuth, setPersistence, browserLocalPersistence } from "firebase/auth";
+import { getFirestore } from "firebase/firestore";
+
+const firebaseConfig = {
+  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+};
+
+const app = !getApps().length ? initializeApp(firebaseConfig) : getApps()[0];
+export const auth = getAuth(app);
+// Persistência local para manter sessão após recarregamento
+setPersistence(auth, browserLocalPersistence).catch(console.warn);
+export const db = getFirestore(app);
+\end{lstlisting}
+
+\subsection{Gerenciamento de autenticação e perfil (Zustand)}
+O \texttt{userStore} centraliza o estado do usuário, provê função de inicialização (que instala um listener único do Firebase Auth) e métodos auxiliares.
+
+\begin{lstlisting}[language=TypeScript,caption={src/store/userStore.ts}]
+import { create } from "zustand";
+import { auth, db } from "@/lib/firebase";
+import { onAuthStateChanged } from "firebase/auth";
+import { doc, getDoc } from "firebase/firestore";
+
+export type AppUser = { uid: string; email?: string; name?: string; level?: number; xp?: number; streakDays?: number; role?: string; };
+
+type State = {
+  user: AppUser | null;
+  loading: boolean;
+  error: string | null;
+  init: () => void;
+  fetchUser: (uid?: string) => Promise<void>;
+  clear: () => void;
+};
+
+export const useUserStore = create<State>((set, get) => ({
+  user: null, loading: true, error: null,
+  fetchUser: async (uid) => {
+    set({ loading: true, error: null });
+    // ... busca em Firestore e seta user
+  },
+  init: () => {
+    // instala onAuthStateChanged uma única vez e chama fetchUser quando necessário
+  },
+  clear: () => set({ user: null, loading: false, error: null }),
+}));
+\end{lstlisting}
+
+\paragraph{Observações:} o listener de autenticação garante que, sempre que o Firebase confirma uma sessão existente (por exemplo após F5), o store seja automaticamente preenchido a partir do Firestore. Isso evita múltiplas leituras desnecessárias e mantém a UI coerente.
+
+\subsection{Proteção de rotas}
+A proteção das rotas privadas é feita no client usando um \texttt{ProtectedRoute} que observa o store:
+
+\begin{lstlisting}[language=TypeScript,caption={Componente ProtectedRoute}]
+"use client";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { useUserStore } from "@/store/userStore";
+
+export default function ProtectedRoute({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const { user, loading } = useUserStore();
+
+  useEffect(() => {
+    if (!loading && !user) router.replace("/login");
+  }, [loading, user, router]);
+
+  if (loading) return <div>Verificando autenticação...</div>;
+  return <>{children}</>;
+}
+\end{lstlisting}
+
+\paragraph{Decisão técnica:} a proteção no client é suficiente para o protótipo. Contudo, a segurança real depende de regras de segurança do Firestore (descritas adiante). Para produção recomenda-se JWT + cookies e validação server-side.
+
+\subsection{Página de Login}
+A página de login foi implementada como componente cliente, com acessibilidade, tratamento de erros e animação de feedback usando Framer Motion. Em essência, o fluxo é:
+\begin{enumerate}
+  \item Submeter email/senha para \texttt{signInWithEmailAndPassword}.
+  \item O listener do store (onAuthStateChanged) detecta a sessão e carrega dados do Firestore.
+  \item A página observa o estado do store e redireciona quando o usuário estiver disponível.
+\end{enumerate}
+
+Trecho (reduzido) — \texttt{src/app/(public)/login/page.tsx}:
+
+\begin{lstlisting}[language=TypeScript]
+const handleLogin = async (e) => {
+  e.preventDefault();
+  try {
+    await signInWithEmailAndPassword(auth, email, password);
+    // o listener do store resolverá o restante
+  } catch {
+    setErr("Credenciais inválidas.");
+  }
+};
+\end{lstlisting}
+
+\subsection{Dashboard e componentes de gamificação}
+O \texttt{Dashboard} consome o \texttt{userStore} para renderizar:
+\begin{itemize}
+  \item \textbf{XPBar:} progress bar mostrando XP atual e XP para próximo nível.
+  \item \textbf{LevelBadge:} display do nível atual.
+  \item \textbf{StreakCounter:} dias consecutivos de uso / estudo.
+  \item \textbf{AchievementGrid:} grid das insignias desbloqueadas.
+\end{itemize}
+
+A lógica de cálculo de experiência e progressão foi isolada em \texttt{src/lib/gamification.ts} para permitir testes unitários.
+
+\section{Segurança e Regras de Acesso}
+A segurança do protótipo depende das Firestore Security Rules. Abaixo um exemplo inicial (restringe leitura/escrita a usuários autenticados e tenta limitar acesso a dados do próprio usuário):
+
+\begin{lstlisting}[language=JavaScript,caption={Exemplo de Firestore Rules iniciais}]
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /companies/{companyId}/users/{userId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow write: if request.auth != null && request.auth.uid == userId;
+    }
+    match /companies/{companyId}/{collection}/{doc} {
+      allow read: if request.auth != null && request.auth.token.companyId == companyId;
+      allow write: if request.auth != null && request.auth.token.role == 'admin';
+    }
+  }
+}
+\end{lstlisting}
+
+\paragraph{Observação importante:} para confiar em \texttt{request.auth.token.role} e \texttt{companyId} é necessário atribuir \emph{custom claims} via Firebase Admin SDK em um ambiente seguro (server-side). No protótipo do TCC, como simplificação, o controle por role e companyId pode ser feito consultando o documento \texttt{companies/{companyId}/users/{uid}} e aplicando lógicas no frontend; entretanto, isso \textbf{não} substitui regras server-side em ambiente de produção.
+
+\section{Estratégias de Teste}
+Foram adotadas as seguintes estratégias:
+\begin{itemize}
+  \item \textbf{Testes manuais}: fluxo de login, recarga de página (F5), criação de progressos, envio de feedbacks e comportamento da gamificação.
+  \item \textbf{Testes de integração mínima}: validar que autenticação cria sessão persistente e que Firestore armazena/recupera documentos esperados.
+  \item \textbf{Validação de UI e acessibilidade}: verificar labels, navegação por teclado e \texttt{aria-live} para mensagens dinâmicas.
+\end{itemize}
+
+\section{Implantação e configuração}
+Para rodar localmente:
+\begin{enumerate}
+  \item Criar arquivo \texttt{.env.local} na raiz com as variáveis do Firebase:
+\begin{verbatim}
+NEXT_PUBLIC_FIREBASE_API_KEY=...
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=gcdp-platform.firebaseapp.com
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=gcdp-platform
+NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=...
+NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=...
+NEXT_PUBLIC_FIREBASE_APP_ID=...
+NEXT_PUBLIC_DEFAULT_COMPANY_ID=default-company
+\end{verbatim}
+  \item Instalar dependências:
+\begin{verbatim}
+yarn install
+\end{verbatim}
+  \item Rodar aplicação:
+\begin{verbatim}
+yarn dev
+\end{verbatim}
+  \item No Firebase Console, criar \texttt{companies/default-company} e pelo menos um documento em \texttt{companies/default-company/users/{uid}} com o mesmo \texttt{uid} criado em Authentication.
+\end{enumerate}
+
+\subsection{Script de seed (opcional)}
+Para acelerar testes, um script Node/TS com Firebase Admin pode criar a estrutura inicial (companies, admin user) — inclua só em ambiente de desenvolvimento.
+
+\section{Desafios, Limitações e Trabalhos Futuros}
+\subsection{Desafios enfrentados}
+\begin{itemize}
+  \item \textbf{Sincronização entre Auth e Firestore:} garantir que o store seja populado corretamente após recarregamento sem provocar duplicidade de listeners.
+  \item \textbf{Proteção de rotas:} balancear UX (redirecionamentos) com segurança (garantir que rotas privadas não sejam acessadas sem autenticação).
+  \item \textbf{Modelagem NoSQL:} projetar consultas eficientes no Firestore evitando leituras desnecessárias e custos excessivos.
+\end{itemize}
+
+\subsection{Limitações}
+\begin{itemize}
+  \item O protótipo ainda não implementa \textbf{custom claims} nem fluxo de SSO corporativo (Google/Microsoft) — ambos são previstos para evolução.
+  \item As regras do Firestore apresentadas devem ser refinadas e auditadas antes da produção.
+  \item Ausência de testes automatizados completos — recomendação: adicionar testes E2E (Cypress/Playwright) em trabalhos futuros.
+\end{itemize}
+
+\subsection{Trabalhos futuros}
+\begin{itemize}
+  \item Implementar multi-tenant completo com subdomínios por empresa e separação de dados por projeto.
+  \item Implementar Cloud Functions para cálculo de leaderboards e agregação de métricas (BigQuery).
+  \item Adicionar análises de IA (por exemplo, análise de sentimento de feedbacks).
+  \item Evoluir para autenticação SSO e provisioning via SCIM para clientes empresariais.
+\end{itemize}
+
+\section{Considerações finais do capítulo}
+Neste capítulo foram documentadas as decisões e implementações centrais do projeto. A arquitetura escolhida (Next.js + Firebase + Zustand) permitiu desenvolver um protótipo funcional em tempo reduzido, mantendo boas práticas de engenharia de software como separação de responsabilidades, acessibilidade e escalabilidade conceitual (suporte a multi-tenant). As próximas etapas do trabalho incluem reforçar regras de segurança, adicionar testes automatizados e evoluir funcionalidades administrativas e analíticas.
